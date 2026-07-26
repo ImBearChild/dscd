@@ -2,6 +2,8 @@
 
 A single-file, zero-dependency dashboard for clash-meta. Open `dist/dashboard.html` in any browser and you're done.
 
+**Live demo:** https://imbearchild.github.io/dscd/
+
 ## Quick Start
 
 ```bash
