@@ -28,26 +28,32 @@ export function NodeRow({ name, type, delaySource, selectable, isCurrent, onClic
   return div(
     props,
     selectable ? span({ class: "node-indicator" }, indicator) : null,
-    span({ class: "node-name" }, name),
-    type ? span({ class: "node-type" }, type) : null,
-    span(
-      { class: () => `node-delay ${delayClass(delaySource.delay())}` },
-      () => {
-        const d = delaySource.delay();
-        if (d === -2) return "";
-        return delayText(d);
-      }
-    ),
-    button(
-      {
-        class: "btn btn-sm",
-        onclick: (e: Event) => {
-          e.stopPropagation();
-          delaySource.onTest();
-        },
-        disabled: delaySource.testing,
-      },
-      () => delaySource.testing() ? "..." : "Test"
+    div(
+      { class: "node-main" },
+      span({ class: "node-name" }, name),
+      div(
+        { class: "node-sub" },
+        type ? span({ class: "node-type" }, type) : null,
+        span(
+          { class: () => `node-delay ${delayClass(delaySource.delay())}` },
+          () => {
+            const d = delaySource.delay();
+            if (d === -2) return "";
+            return delayText(d);
+          }
+        ),
+        button(
+          {
+            class: "btn btn-sm",
+            onclick: (e: Event) => {
+              e.stopPropagation();
+              delaySource.onTest();
+            },
+            disabled: delaySource.testing,
+          },
+          () => delaySource.testing() ? "..." : "Test"
+        )
+      )
     )
   );
 }

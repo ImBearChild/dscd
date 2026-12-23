@@ -8,6 +8,9 @@ import { ConnectionTable } from "./components/connectionTable";
 import { LogPanel } from "./components/logPanel";
 import { ProviderList } from "./components/providerList";
 import { InfoPanel } from "./components/infoPanel";
+import { RuleList } from "./components/ruleList";
+import { StatusPanel } from "./components/statusPanel";
+import { UtilsPanel } from "./components/utilsPanel";
 
 const { div, span } = van.tags;
 
@@ -36,11 +39,14 @@ function ToastContainer() {
 }
 
 const TABS: { id: TabId; label: string }[] = [
+  { id: "status", label: "Status" },
   { id: "proxies", label: "Proxies" },
   { id: "providers", label: "Providers" },
+  { id: "rules", label: "Rules" },
   { id: "connections", label: "Connections" },
   { id: "logs", label: "Logs" },
   { id: "info", label: "Info" },
+  { id: "utils", label: "Utils" },
 ];
 
 function TabBar() {
@@ -52,7 +58,7 @@ function TabBar() {
           class: () => `tab ${activeTab.val === t.id ? "tab-active" : ""}`,
           onclick: () => {
             activeTab.val = t.id;
-            if (t.id === "proxies") {
+            if (t.id === "status") {
               history.replaceState(null, "", location.pathname + location.search);
             } else {
               location.hash = t.id;
@@ -67,15 +73,19 @@ function TabBar() {
 
 function MainDashboard() {
   return div(
+    { class: "dashboard" },
     TopBar(),
     TabBar(),
     () => {
       switch (activeTab.val) {
+        case "status": return StatusPanel();
         case "proxies": return ProxyList();
         case "providers": return ProviderList();
+        case "rules": return RuleList();
         case "connections": return ConnectionTable();
         case "logs": return LogPanel();
         case "info": return InfoPanel();
+        case "utils": return UtilsPanel();
         default: return null;
       }
     }

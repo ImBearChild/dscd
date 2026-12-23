@@ -1,5 +1,5 @@
 import van from "vanjs-core";
-import { logs, logLevel, connected } from "../state";
+import { logs, logLevel, connected, autoRefresh, activeTab, reconnectTick } from "../state";
 import { ws } from "../api";
 
 const { div, span, select, option, button } = van.tags;
@@ -7,61 +7,69 @@ const { div, span, select, option, button } = van.tags;
 const MAX_LOGS = 500;
 const LOG_LEVELS = ["debug", "info", "warning", "error"];
 
-export function LogPanel() {
-  let closeSocket: (() => void) | null = null;
+let closeSocket: (() => void) | null = null;
 
-  function stopStream() {
-    if (closeSocket) {
-      closeSocket();
-      closeSocket = null;
-    }
+function stopStream() {
+  if (closeSocket) {
+    closeSocket();
+    closeSocket = null;
   }
+}
 
-  function startStream() {
-    stopStream();
+function startStream() {
+  stopStream();
 
-    const s = ws(`/logs?level=${logLevel.val}`, (data: any) => {
-      const entry = typeof data === "string" ? { type: "info", payload: data } : data;
-      const current = logs.val;
-      const updated = [...current, entry];
-      if (updated.length > MAX_LOGS) {
-        updated.splice(0, updated.length - MAX_LOGS);
-      }
-      logs.val = updated;
-    });
-
-    closeSocket = () => s.close();
-  }
-
-  van.derive(() => {
-    if (connected.val) {
-      void logLevel.val;
-      startStream();
-    } else {
-      stopStream();
+  let active = true;
+  const s = ws(`/logs?level=${logLevel.val}`, (data: any) => {
+    if (!active) return;
+    const entry = typeof data === "string"
+      ? { type: "info", payload: data, time: Date.now() }
+      : { ...data, time: Date.now() };
+    const current = logs.val;
+    const updated = [...current, entry];
+    if (updated.length > MAX_LOGS) {
+      updated.splice(0, updated.length - MAX_LOGS);
     }
+    logs.val = updated;
   });
 
-  function formatTime(): string {
-    const now = new Date();
-    return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  }
+  closeSocket = () => {
+    active = false;
+    s.close();
+  };
+}
 
-  function pad(n: number): string {
-    return n < 10 ? "0" + n : String(n);
+van.derive(() => {
+  void logLevel.val;
+  void reconnectTick.val;
+  if (connected.val && autoRefresh.val && activeTab.val === "logs") {
+    startStream();
+  } else {
+    stopStream();
   }
+});
 
+function formatTime(ts?: number): string {
+  const d = ts ? new Date(ts) : new Date();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function pad(n: number): string {
+  return n < 10 ? "0" + n : String(n);
+}
+
+export function LogPanel() {
   function clearLogs() {
     logs.val = [];
   }
 
   return div(
-    { class: "panel" },
+    { class: "panel panel-logs" },
     div(
       { class: "panel-header" },
       span("Logs"),
       div(
-        { style: "display:flex;gap:8px;align-items:center;" },
+        { class: "panel-header-tools" },
         select(
           {
             class: "proxy-select",
@@ -89,7 +97,7 @@ export function LogPanel() {
             const level = (entry.type || "info").toLowerCase();
             return div(
               { class: `log-entry ${level}` },
-              span({ class: "log-time" }, formatTime()),
+              span({ class: "log-time" }, formatTime(entry.time)),
               span(`[${entry.type?.toUpperCase() || "INFO"}] `),
               span(entry.payload || JSON.stringify(entry))
             );

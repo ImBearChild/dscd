@@ -1,6 +1,7 @@
 import van from "vanjs-core";
 import { apiUrl, secret, connected, connecting, connectionError } from "../state";
 import { checkConnection } from "../api";
+import { ThemeToggle } from "./themeToggle";
 
 const { div, h2, label, input, button } = van.tags;
 
@@ -39,7 +40,11 @@ export function ConnectPage() {
     { class: "connect-page" },
     div(
       { class: "connect-card" },
-      h2("Clash Dashboard"),
+      div(
+        { class: "connect-card-header" },
+        h2("Clash Dashboard"),
+        ThemeToggle()
+      ),
       div(
         { class: "form-group" },
         label("API URL"),

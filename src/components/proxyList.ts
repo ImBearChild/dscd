@@ -1,6 +1,6 @@
 import van from "vanjs-core";
 import { proxies, connected, showToast } from "../state";
-import { get, put } from "../api";
+import { getProxyDelay, get, put } from "../api";
 import { DEFAULT_TEST_URL, proxyTypeLabel } from "../utils";
 import { NodeRow } from "./nodeRow";
 
@@ -10,11 +10,23 @@ interface DelayMap {
   [name: string]: number;
 }
 
+const COLLAPSED_STORAGE_KEY = "clash-collapsed-groups";
+const DEFAULT_COLLAPSE_THRESHOLD = 12;
+
+function loadCollapsed(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function ProxyList() {
   const delay = van.state<DelayMap>({});
   const testing = van.state<Record<string, boolean>>({});
   const groupTesting = van.state<Record<string, boolean>>({});
-  const collapsed = van.state<Record<string, boolean>>({});
+  const collapsed = van.state<Record<string, boolean>>(loadCollapsed());
 
   van.derive(() => {
     if (connected.val) {
@@ -51,11 +63,8 @@ export function ProxyList() {
     testing.val = t;
 
     try {
-      const data = await get<{ delay: number }>(
-        `/proxies/${encodeURIComponent(proxyName)}/delay?url=${encodeURIComponent(DEFAULT_TEST_URL)}&timeout=5000`
-      );
       const d = { ...delay.val };
-      d[proxyName] = data.delay > 0 ? data.delay : -1;
+      d[proxyName] = await getProxyDelay(proxyName);
       delay.val = d;
     } catch {
       const d = { ...delay.val };
@@ -97,10 +106,21 @@ export function ProxyList() {
     return info.type === "Selector" || info.type === "URLTest" || info.type === "Fallback";
   }
 
-  function toggleCollapse(groupName: string) {
+  function isCollapsed(groupName: string, nodeCount: number): boolean {
+    const stored = collapsed.val[groupName];
+    if (stored !== undefined) return stored;
+    return nodeCount > DEFAULT_COLLAPSE_THRESHOLD;
+  }
+
+  function toggleCollapse(groupName: string, nodeCount: number) {
     const c = { ...collapsed.val };
-    c[groupName] = !c[groupName];
+    c[groupName] = !isCollapsed(groupName, nodeCount);
     collapsed.val = c;
+    try {
+      localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(c));
+    } catch {
+      // ignore storage errors
+    }
   }
 
   return div(
@@ -116,12 +136,14 @@ export function ProxyList() {
       }
       return span(
         ...items.map(([name, info]) => {
+          const nodes: string[] = info.all || [];
+          const collapsedNow = isCollapsed(name, nodes.length);
           return div(
             { class: "proxy-group" },
             div(
               {
-                class: () => `proxy-group-header ${collapsed.val[name] ? "collapsed" : ""}`,
-                onclick: () => toggleCollapse(name),
+                class: `proxy-group-header ${collapsedNow ? "collapsed" : ""}`,
+                onclick: () => toggleCollapse(name, nodes.length),
               },
               span({ class: "proxy-group-name" }, name),
               span({ class: "proxy-group-now" }, info.now || ""),
@@ -140,8 +162,8 @@ export function ProxyList() {
               span({ class: "proxy-group-arrow" }, "▼")
             ),
             div(
-              { class: () => `proxy-nodes ${collapsed.val[name] ? "collapsed" : ""}` },
-              ...(info.all || []).map((nodeName: string) =>
+              { class: `proxy-nodes ${collapsedNow ? "collapsed" : ""}` },
+              ...nodes.map((nodeName: string) =>
                 NodeRow({
                   name: nodeName,
                   type: proxyTypeLabel(proxies.val[nodeName]?.type),

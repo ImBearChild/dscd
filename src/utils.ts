@@ -1,4 +1,4 @@
-export const DEFAULT_TEST_URL = "http://www.gstatic.com/generate_204";
+export const DEFAULT_TEST_URL = "https://www.gstatic.com/generate_204";
 
 export function delayClass(ms: number): string {
   if (ms < 0) return "timeout";

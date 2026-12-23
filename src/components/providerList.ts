@@ -1,7 +1,7 @@
 import van from "vanjs-core";
 import { providers, connected, showToast, formatBytes, ProviderInfo, ProxyInfo } from "../state";
-import { get, put } from "../api";
-import { DEFAULT_TEST_URL, proxyTypeLabel } from "../utils";
+import { getProxyDelay, get, put } from "../api";
+import { proxyTypeLabel } from "../utils";
 import { NodeRow } from "./nodeRow";
 
 const { div, span, button } = van.tags;
@@ -44,16 +44,13 @@ export function ProviderList() {
     }
   }
 
-  async function testDelay(proxyName: string) {
+  async function testDelay(proxyName: string, providerName: string) {
     const t = { ...testing.val };
     t[proxyName] = true;
     testing.val = t;
     try {
-      const data = await get<{ delay: number }>(
-        `/proxies/${encodeURIComponent(proxyName)}/delay?url=${encodeURIComponent(DEFAULT_TEST_URL)}&timeout=5000`
-      );
       const d = { ...delay.val };
-      d[proxyName] = data.delay > 0 ? data.delay : -1;
+      d[proxyName] = await getProxyDelay(proxyName, providerName);
       delay.val = d;
     } catch {
       const d = { ...delay.val };
@@ -168,7 +165,7 @@ export function ProviderList() {
                       return -2;
                     },
                     testing: () => testing.val[proxy.name],
-                    onTest: () => testDelay(proxy.name),
+                    onTest: () => testDelay(proxy.name, name),
                   },
                 })
               )

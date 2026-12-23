@@ -52,6 +52,7 @@ export interface Connection {
 export interface LogEntry {
   type: string;
   payload: string;
+  time?: number;
 }
 
 export interface Traffic {
@@ -107,9 +108,19 @@ const hasURLParams = !!(urlParams.hostname || urlParams.port);
 
 export const apiUrl = van.state(resolveApiUrl("clash-api-url", "http://127.0.0.1:9090"));
 export const secret = van.state(resolveSecret());
+export const theme = van.state<"light" | "dark">(
+  localStorage.getItem("clash-theme") === "dark" ? "dark" : "light"
+);
+export const autoRefresh = van.state(true);
 export const connected = van.state(false);
+
+van.derive(() => {
+  document.documentElement.dataset.theme = theme.val;
+  localStorage.setItem("clash-theme", theme.val);
+});
 export const connecting = van.state(false);
 export const connectionError = van.state("");
+export const reconnectTick = van.state(0);
 
 export const proxies = van.state<Record<string, ProxyInfo>>({});
 export const providers = van.state<Record<string, ProviderInfo>>({});
@@ -120,12 +131,22 @@ export const logLevel = van.state("info");
 
 export const autoConnect = van.state(hasURLParams || !!(localStorage.getItem("clash-api-url")));
 
-export type TabId = "proxies" | "connections" | "logs" | "providers" | "info";
+export type TabId = "status" | "proxies" | "providers" | "rules" | "connections" | "logs" | "info" | "utils";
 
 function readHash(): TabId {
   const h = location.hash.replace(/^#/, "");
-  if (h === "connections" || h === "logs" || h === "providers" || h === "info") return h;
-  return "proxies";
+  if (
+    h === "proxies" ||
+    h === "providers" ||
+    h === "rules" ||
+    h === "connections" ||
+    h === "logs" ||
+    h === "info" ||
+    h === "utils"
+  ) {
+    return h;
+  }
+  return "status";
 }
 
 export const activeTab = van.state<TabId>(readHash());
@@ -152,10 +173,10 @@ export function showToast(text: string, type: "info" | "error" | "success" = "in
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `${Number(bytes.toFixed(1))} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
 export function formatSpeed(bytesPerSec: number): string {

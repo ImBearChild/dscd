@@ -1,6 +1,6 @@
 import van from "vanjs-core";
-import { connected, traffic, apiUrl, formatBytes } from "../state";
-import { get } from "../api";
+import { connected, traffic, apiUrl, formatBytes, reconnectTick, showToast } from "../state";
+import { get, put, post, checkConnection } from "../api";
 
 const { div, span, button } = van.tags;
 
@@ -26,12 +26,52 @@ export function InfoPanel() {
   const version = van.state<VersionInfo | null>(null);
   const config = van.state<ConfigInfo | null>(null);
   const loading = van.state(true);
+  const actionBusy = van.state<"reload" | "restart" | null>(null);
 
   van.derive(() => {
     if (connected.val) {
       fetchAll();
     }
   });
+
+  function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => window.setTimeout(resolve, ms));
+  }
+
+  async function reloadConfig() {
+    actionBusy.val = "reload";
+    try {
+      await put("/configs?force=true", { path: "" });
+      showToast("Configuration reloaded", "success");
+      await fetchAll();
+    } catch (e: any) {
+      showToast(`Reload failed: ${e.message}`, "error");
+    } finally {
+      actionBusy.val = null;
+    }
+  }
+
+  async function restartCore() {
+    actionBusy.val = "restart";
+    try {
+      await post("/restart");
+      showToast("Restarting core...", "success");
+      for (let attempt = 0; attempt < 40; attempt++) {
+        await sleep(500);
+        if (await checkConnection()) {
+          reconnectTick.val++;
+          await fetchAll();
+          showToast("Core restarted", "success");
+          return;
+        }
+      }
+      showToast("Core did not come back in time", "error");
+    } catch (e: any) {
+      showToast(`Restart failed: ${e.message}`, "error");
+    } finally {
+      actionBusy.val = null;
+    }
+  }
 
   async function fetchAll() {
     loading.val = true;
@@ -139,9 +179,30 @@ export function InfoPanel() {
           span({ class: "info-label" }, "Download"),
           span({ class: "info-value" }, () => formatBytes(traffic.val.downTotal))
         ),
-        button(
-          { class: "btn", style: "margin: 12px 14px; align-self: flex-start", onclick: fetchAll },
-          loading.val ? "Refreshing..." : "Refresh"
+
+        div({ class: "info-section" }, "Actions"),
+        div(
+          { class: "info-actions" },
+          button(
+            { class: "btn", onclick: fetchAll },
+            loading.val ? "Refreshing..." : "Refresh"
+          ),
+          button(
+            {
+              class: "btn",
+              disabled: () => actionBusy.val !== null,
+              onclick: reloadConfig,
+            },
+            () => (actionBusy.val === "reload" ? "Reloading..." : "Reload Config")
+          ),
+          button(
+            {
+              class: "btn btn-danger",
+              disabled: () => actionBusy.val !== null,
+              onclick: restartCore,
+            },
+            () => (actionBusy.val === "restart" ? "Restarting..." : "Restart Core")
+          )
         )
       );
     }

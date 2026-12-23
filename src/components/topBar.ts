@@ -1,12 +1,11 @@
 import van from "vanjs-core";
-import { traffic, connected, apiUrl, formatSpeed } from "../state";
+import { traffic, connected, apiUrl, autoRefresh, reconnectTick, formatSpeed } from "../state";
 import { ws } from "../api";
+import { ThemeToggle } from "./themeToggle";
 
-const { div, span } = van.tags;
+const { div, span, button } = van.tags;
 
 export function TopBar() {
-  let prevUp = 0;
-  let prevDown = 0;
   let rafPending = false;
   let latestUp = 0;
   let latestDown = 0;
@@ -28,13 +27,11 @@ export function TopBar() {
         requestAnimationFrame(() => {
           rafPending = false;
           traffic.val = {
-            up: Math.max(0, latestUp - prevUp),
-            down: Math.max(0, latestDown - prevDown),
+            up: Math.max(0, latestUp),
+            down: Math.max(0, latestDown),
             upTotal: latestUpTotal,
             downTotal: latestDownTotal,
           };
-          prevUp = latestUp;
-          prevDown = latestDown;
         });
       }
     });
@@ -50,7 +47,8 @@ export function TopBar() {
   }
 
   van.derive(() => {
-    if (connected.val) {
+    void reconnectTick.val;
+    if (connected.val && autoRefresh.val) {
       startTrafficMonitor();
     } else {
       stopTrafficMonitor();
@@ -78,14 +76,27 @@ export function TopBar() {
           : null
     ),
     div(
-      { class: "connection-status" },
-      () =>
-        connected.val
-          ? span(
-              span({ class: "dot" }),
-              span(() => `Connected to ${hostDisplay.val}`),
-            )
-          : span("Disconnected")
+      { class: "top-bar-actions" },
+      div(
+        { class: "connection-status" },
+        () =>
+          connected.val
+            ? span(
+                span({ class: "dot" }),
+                span(() => `Connected to ${hostDisplay.val}`),
+              )
+            : span("Disconnected")
+      ),
+      button(
+        {
+          class: "btn btn-sm",
+          onclick: () => {
+            autoRefresh.val = !autoRefresh.val;
+          },
+        },
+        () => (autoRefresh.val ? "Stop Refresh" : "Resume Refresh")
+      ),
+      ThemeToggle()
     )
   );
 }

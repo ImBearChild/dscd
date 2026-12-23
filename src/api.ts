@@ -1,4 +1,5 @@
-import { apiUrl, secret, connectionError } from "./state";
+import { apiUrl, secret, connectionError, proxies } from "./state";
+import { DEFAULT_TEST_URL } from "./utils";
 
 async function request<T>(
   method: string,
@@ -34,6 +35,10 @@ export async function get<T>(path: string): Promise<T> {
 
 export async function put(path: string, body: unknown): Promise<void> {
   await request<void>("PUT", path, body);
+}
+
+export async function post<T = unknown>(path: string, body?: unknown): Promise<T> {
+  return request<T>("POST", path, body);
 }
 
 export async function del(path: string): Promise<void> {
@@ -83,4 +88,44 @@ export async function checkConnection(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+let providerProxyCache: Record<string, string> | null = null;
+
+async function findProviderForProxy(proxyName: string): Promise<string | undefined> {
+  if (providerProxyCache && providerProxyCache[proxyName]) {
+    return providerProxyCache[proxyName];
+  }
+  const data = await get<{
+    providers: Record<string, { proxies?: { name: string }[] }>;
+  }>("/providers/proxies");
+  const map: Record<string, string> = {};
+  for (const [providerName, provider] of Object.entries(data.providers || {})) {
+    for (const proxy of provider.proxies || []) {
+      map[proxy.name] = providerName;
+    }
+  }
+  providerProxyCache = map;
+  return map[proxyName];
+}
+
+export async function getProxyDelay(
+  proxyName: string,
+  providerName?: string,
+  timeoutMs = 5000
+): Promise<number> {
+  const query = `url=${encodeURIComponent(DEFAULT_TEST_URL)}&timeout=${timeoutMs}`;
+
+  // Proxy-provider nodes are not exposed under /proxies/:name in mihomo.
+  // Their individual delay endpoint is under the provider route.
+  if (!providerName && !proxies.val[proxyName]) {
+    providerName = await findProviderForProxy(proxyName);
+  }
+
+  const path = providerName
+    ? `/providers/proxies/${encodeURIComponent(providerName)}/${encodeURIComponent(proxyName)}/healthcheck?${query}`
+    : `/proxies/${encodeURIComponent(proxyName)}/delay?${query}`;
+
+  const data = await get<{ delay: number }>(path);
+  return data.delay > 0 ? data.delay : -1;
 }
