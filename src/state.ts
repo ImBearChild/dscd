@@ -157,6 +157,17 @@ export const autoConnect = van.state(hasURLParams || !!(localStorage.getItem("cl
 
 export type TabId = "status" | "proxies" | "providers" | "rules" | "connections" | "logs" | "info" | "utils";
 
+export const TABS: { id: TabId; label: string }[] = [
+  { id: "status", label: "Status" },
+  { id: "proxies", label: "Proxies" },
+  { id: "providers", label: "Providers" },
+  { id: "rules", label: "Rules" },
+  { id: "connections", label: "Connections" },
+  { id: "logs", label: "Logs" },
+  { id: "info", label: "Info" },
+  { id: "utils", label: "Utils" },
+];
+
 function readHash(): TabId {
   const h = location.hash.replace(/^#/, "");
   if (
@@ -174,6 +185,17 @@ function readHash(): TabId {
 }
 
 export const activeTab = van.state<TabId>(readHash());
+export const sidebarOpen = van.state(false);
+
+export function navigateTab(id: TabId) {
+  activeTab.val = id;
+  sidebarOpen.val = false;
+  if (id === "status") {
+    history.replaceState(null, "", location.pathname + location.search);
+  } else {
+    location.hash = id;
+  }
+}
 
 window.addEventListener("hashchange", () => {
   activeTab.val = readHash();

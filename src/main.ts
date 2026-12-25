@@ -1,8 +1,8 @@
 import van from "vanjs-core";
-import { connected, connecting, connectionError, toasts, autoConnect, activeTab, TabId } from "./state";
+import { connected, connecting, connectionError, toasts, autoConnect, activeTab, sidebarOpen } from "./state";
 import { checkConnection } from "./api";
 import { ConnectPage } from "./components/connect";
-import { TopBar } from "./components/topBar";
+import { Sidebar, MobileHeader } from "./components/sidebar";
 import { ProxyList } from "./components/proxyList";
 import { ConnectionTable } from "./components/connectionTable";
 import { LogPanel } from "./components/logPanel";
@@ -38,57 +38,36 @@ function ToastContainer() {
   );
 }
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "status", label: "Status" },
-  { id: "proxies", label: "Proxies" },
-  { id: "providers", label: "Providers" },
-  { id: "rules", label: "Rules" },
-  { id: "connections", label: "Connections" },
-  { id: "logs", label: "Logs" },
-  { id: "info", label: "Info" },
-  { id: "utils", label: "Utils" },
-];
-
-function TabBar() {
-  return div(
-    { class: "tabs" },
-    ...TABS.map((t) =>
-      div(
-        {
-          class: () => `tab ${activeTab.val === t.id ? "tab-active" : ""}`,
-          onclick: () => {
-            activeTab.val = t.id;
-            if (t.id === "status") {
-              history.replaceState(null, "", location.pathname + location.search);
-            } else {
-              location.hash = t.id;
-            }
-          },
-        },
-        t.label
-      )
-    )
-  );
-}
-
 function MainDashboard() {
   return div(
-    { class: "dashboard" },
-    TopBar(),
-    TabBar(),
-    () => {
-      switch (activeTab.val) {
-        case "status": return StatusPanel();
-        case "proxies": return ProxyList();
-        case "providers": return ProviderList();
-        case "rules": return RuleList();
-        case "connections": return ConnectionTable();
-        case "logs": return LogPanel();
-        case "info": return InfoPanel();
-        case "utils": return UtilsPanel();
-        default: return null;
-      }
-    }
+    { class: "app-shell" },
+    Sidebar(),
+    div({
+      class: () => `sidebar-backdrop ${sidebarOpen.val ? "open" : ""}`,
+      onclick: () => {
+        sidebarOpen.val = false;
+      },
+    }),
+    div(
+      { class: "main-area" },
+      MobileHeader(),
+      div(
+        { class: "content-area" },
+        () => {
+          switch (activeTab.val) {
+            case "status": return StatusPanel();
+            case "proxies": return ProxyList();
+            case "providers": return ProviderList();
+            case "rules": return RuleList();
+            case "connections": return ConnectionTable();
+            case "logs": return LogPanel();
+            case "info": return InfoPanel();
+            case "utils": return UtilsPanel();
+            default: return null;
+          }
+        }
+      )
+    )
   );
 }
 
@@ -108,6 +87,12 @@ async function init() {
   if (!appEl) return;
 
   van.add(appEl, App());
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && sidebarOpen.val) {
+      sidebarOpen.val = false;
+    }
+  });
 
   if (autoConnect.val) {
     await tryAutoConnect();

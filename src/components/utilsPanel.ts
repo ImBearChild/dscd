@@ -267,9 +267,14 @@ export function UtilsPanel() {
   const egressElapsed = van.state<number | null>(null);
 
   // ----- Connection settings state -----
-  const connUrl = van.state(apiUrl.val);
-  const connSecret = van.state(secret.val);
+  const connUrl = van.state("");
+  const connSecret = van.state("");
   const connectionBusy = van.state(false);
+
+  van.derive(() => {
+    connUrl.val = apiUrl.val;
+    connSecret.val = secret.val;
+  });
 
   async function applyConnection() {
     if (connectionBusy.val) return;
@@ -946,25 +951,26 @@ export function UtilsPanel() {
           label(
             { class: "tool-field" },
             span("Sort"),
-            select(
-              {
-                class: "proxy-select",
-                onchange: (e: Event) => {
-                  const value = (e.target as HTMLSelectElement).value as SortField;
-                  sortField.val = value;
-                  sortDesc.val = value === "fail";
+            () =>
+              select(
+                {
+                  class: "proxy-select",
+                  onchange: (e: Event) => {
+                    const value = (e.target as HTMLSelectElement).value as SortField;
+                    sortField.val = value;
+                    sortDesc.val = value === "fail";
+                  },
                 },
-              },
-              [
-                ["default", "Default"],
-                ["avg", "Avg"],
-                ["min", "Min"],
-                ["max", "Max"],
-                ["fail", "Fail"],
-              ].map(([value, text]) =>
-                option({ value, selected: value === sortField.val }, text)
+                [
+                  ["default", "Default"],
+                  ["avg", "Avg"],
+                  ["min", "Min"],
+                  ["max", "Max"],
+                  ["fail", "Fail"],
+                ].map(([value, text]) =>
+                  option({ value, selected: value === sortField.val }, text)
+                )
               )
-            )
           ),
           button(
             {
@@ -1101,17 +1107,18 @@ export function UtilsPanel() {
               if (e.key === "Enter") void queryDns();
             },
           }),
-          select(
-            {
-              class: "proxy-select",
-              onchange: (e: Event) => {
-                dnsType.val = (e.target as HTMLSelectElement).value;
+          () =>
+            select(
+              {
+                class: "proxy-select",
+                onchange: (e: Event) => {
+                  dnsType.val = (e.target as HTMLSelectElement).value;
+                },
               },
-            },
-            DNS_TYPES.map((t) =>
-              option({ value: t, selected: t === dnsType.val }, t)
-            )
-          ),
+              DNS_TYPES.map((t) =>
+                option({ value: t, selected: t === dnsType.val }, t)
+              )
+            ),
           button(
             {
               class: "btn btn-accent",

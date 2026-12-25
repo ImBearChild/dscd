@@ -52,7 +52,7 @@ export function ConnectPage() {
           type: "text",
           class: "connect-url-input",
           placeholder: "http://127.0.0.1:9090",
-          value: apiUrl.val,
+          value: apiUrl,
           onkeydown: handleKeyDown,
         })
       ),
@@ -63,7 +63,7 @@ export function ConnectPage() {
           type: "text",
           class: "connect-secret-input",
           placeholder: "Secret (optional)",
-          value: secret.val,
+          value: secret,
           onkeydown: handleKeyDown,
         })
       ),

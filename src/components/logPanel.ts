@@ -70,18 +70,19 @@ export function LogPanel() {
       span("Logs"),
       div(
         { class: "panel-header-tools" },
-        select(
-          {
-            class: "proxy-select",
-            style: "width:auto;",
-            onchange: (e: Event) => {
-              logLevel.val = (e.target as HTMLSelectElement).value;
+        () =>
+          select(
+            {
+              class: "proxy-select",
+              style: "width:auto;",
+              onchange: (e: Event) => {
+                logLevel.val = (e.target as HTMLSelectElement).value;
+              },
             },
-          },
-          LOG_LEVELS.map((l) =>
-            option({ value: l, selected: l === logLevel.val }, l)
-          )
-        ),
+            LOG_LEVELS.map((l) =>
+              option({ value: l, selected: l === logLevel.val }, l)
+            )
+          ),
         button({ class: "btn btn-sm", onclick: clearLogs }, "Clear")
       )
     ),
