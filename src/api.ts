@@ -1,4 +1,4 @@
-import { apiUrl, secret, connectionError, proxies } from "./state";
+import { apiUrl, secret, connectionError, proxies, globalTestUrl, globalExpectedStatus } from "./state";
 import { DEFAULT_TEST_URL } from "./utils";
 
 async function request<T>(
@@ -109,12 +109,22 @@ async function findProviderForProxy(proxyName: string): Promise<string | undefin
   return map[proxyName];
 }
 
+export function buildDelayTestQuery(timeoutMs: number, urlOverride?: string): string {
+  const url = (urlOverride || globalTestUrl.val || DEFAULT_TEST_URL).trim();
+  const parts = [`url=${encodeURIComponent(url)}`, `timeout=${timeoutMs}`];
+  const expected = globalExpectedStatus.val.trim();
+  if (expected && expected !== "*") {
+    parts.push(`expected=${encodeURIComponent(expected)}`);
+  }
+  return parts.join("&");
+}
+
 export async function getProxyDelay(
   proxyName: string,
   providerName?: string,
   timeoutMs = 5000
 ): Promise<number> {
-  const query = `url=${encodeURIComponent(DEFAULT_TEST_URL)}&timeout=${timeoutMs}`;
+  const query = buildDelayTestQuery(timeoutMs);
 
   // Proxy-provider nodes are not exposed under /proxies/:name in mihomo.
   // Their individual delay endpoint is under the provider route.

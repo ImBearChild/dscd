@@ -1,4 +1,5 @@
 import van from "vanjs-core";
+import { DEFAULT_TEST_URL } from "./utils";
 
 export interface ProxyInfo {
   name: string;
@@ -113,6 +114,29 @@ export const theme = van.state<"light" | "dark">(
 );
 export const autoRefresh = van.state(true);
 export const connected = van.state(false);
+
+export const globalTestUrl = van.state(
+  localStorage.getItem("clash-test-url") || DEFAULT_TEST_URL
+);
+export const globalExpectedStatus = van.state(
+  localStorage.getItem("clash-test-expected-status") || "204"
+);
+export const latencyGroup = van.state(
+  localStorage.getItem("clash-latency-group") || ""
+);
+
+van.derive(() => {
+  localStorage.setItem("clash-test-url", globalTestUrl.val);
+  localStorage.setItem("clash-test-expected-status", globalExpectedStatus.val);
+});
+
+van.derive(() => {
+  if (latencyGroup.val) {
+    localStorage.setItem("clash-latency-group", latencyGroup.val);
+  } else {
+    localStorage.removeItem("clash-latency-group");
+  }
+});
 
 van.derive(() => {
   document.documentElement.dataset.theme = theme.val;

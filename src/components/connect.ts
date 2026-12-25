@@ -75,7 +75,13 @@ export function ConnectPage() {
         },
         () => connecting.val ? "Connecting..." : "Connect"
       ),
-      () => connectionError.val ? div({ class: "error-msg" }, connectionError.val) : null
+      () => {
+        const err = connectionError.val;
+        return div(
+          { class: "error-msg", style: err ? "" : "display:none" },
+          err
+        );
+      }
     )
   );
 }

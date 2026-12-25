@@ -46,11 +46,17 @@ export function TopBar() {
     }
   }
 
+  let lastReconnectTick = reconnectTick.val;
   van.derive(() => {
-    void reconnectTick.val;
+    const tick = reconnectTick.val;
     if (connected.val && autoRefresh.val) {
+      if (tick !== lastReconnectTick) {
+        stopTrafficMonitor();
+      }
+      lastReconnectTick = tick;
       startTrafficMonitor();
     } else {
+      lastReconnectTick = tick;
       stopTrafficMonitor();
     }
   });

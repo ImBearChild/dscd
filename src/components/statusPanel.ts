@@ -6,17 +6,17 @@ import {
   activeTab,
   reconnectTick,
   proxies,
+  latencyGroup,
   formatSpeed,
   ProxyInfo,
 } from "../state";
 import { get, getProxyDelay } from "../api";
 
-const { div, span, select, option } = van.tags;
+const { div, span } = van.tags;
 
 const TRAFFIC_MAX_POINTS = 60;
 const LATENCY_MAX_POINTS = 36;
 const LATENCY_INTERVAL_MS = 5000;
-const LATENCY_GROUP_KEY = "clash-latency-group";
 
 interface TrafficPoint {
   up: number;
@@ -25,7 +25,6 @@ interface TrafficPoint {
 
 const trafficHistory = van.state<TrafficPoint[]>([]);
 const latencyHistory = van.state<number[]>([]);
-const latencyGroup = van.state<string>(localStorage.getItem(LATENCY_GROUP_KEY) || "");
 
 let lastTrafficRef: unknown = null;
 let latencyTimer: number | null = null;
@@ -113,14 +112,6 @@ async function fetchProxies() {
   } catch {
     // silent
   }
-}
-
-function selectLatencyGroup(groupName: string) {
-  latencyGroup.val = groupName;
-  localStorage.setItem(LATENCY_GROUP_KEY, groupName);
-  lastLatencyNode = "";
-  latencyHistory.val = [];
-  void sampleLatency();
 }
 
 // Record traffic rates whenever the traffic WebSocket updates.
@@ -403,31 +394,7 @@ export function StatusPanel() {
     { class: "panel panel-status" },
     div(
       { class: "panel-header" },
-      span("Status"),
-      div(
-        { class: "panel-header-tools" },
-        span({ class: "target-label" }, "Latency target"),
-        () => {
-          const groups = getProxyGroups();
-          if (groups.length === 0) {
-            return span({ class: "target-loading" }, "Loading...");
-          }
-          return select(
-            {
-              class: "proxy-select status-target",
-              onchange: (e: Event) => {
-                selectLatencyGroup((e.target as HTMLSelectElement).value);
-              },
-            },
-            ...groups.map(([name]) =>
-              option(
-                { value: name, selected: name === currentGroupName() },
-                name
-              )
-            )
-          );
-        }
-      )
+      span("Status")
     ),
     div(
       { class: "status-charts" },

@@ -1,6 +1,6 @@
 import van from "vanjs-core";
-import { proxies, connected, showToast } from "../state";
-import { getProxyDelay, get, put } from "../api";
+import { proxies, connected, showToast, globalTestUrl } from "../state";
+import { buildDelayTestQuery, getProxyDelay, get, put } from "../api";
 import { DEFAULT_TEST_URL, proxyTypeLabel } from "../utils";
 import { NodeRow } from "./nodeRow";
 
@@ -82,11 +82,12 @@ export function ProxyList() {
     gt[groupName] = true;
     groupTesting.val = gt;
 
-    const url = testUrl || DEFAULT_TEST_URL;
+    const url = testUrl || globalTestUrl.val || DEFAULT_TEST_URL;
+    const query = buildDelayTestQuery(5000, url);
 
     try {
       const data = await get<Record<string, number>>(
-        `/group/${encodeURIComponent(groupName)}/delay?url=${encodeURIComponent(url)}&timeout=5000`
+        `/group/${encodeURIComponent(groupName)}/delay?${query}`
       );
       const d = { ...delay.val };
       for (const [name, ms] of Object.entries(data)) {

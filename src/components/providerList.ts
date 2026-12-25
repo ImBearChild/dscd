@@ -10,6 +10,8 @@ export function ProviderList() {
   const delay = van.state<Record<string, number>>({});
   const testing = van.state<Record<string, boolean>>({});
   const updating = van.state<Record<string, boolean>>({});
+  const bulkUpdating = van.state(false);
+  const bulkProgress = van.state<{ done: number; total: number } | null>(null);
   const nodesOpen = van.state<Record<string, boolean>>({});
 
   van.derive(() => {
@@ -41,6 +43,38 @@ export function ProviderList() {
       const u2 = { ...updating.val };
       u2[providerName] = false;
       updating.val = u2;
+    }
+  }
+
+  async function updateAllProviders() {
+    if (bulkUpdating.val) return;
+    const names = Object.entries(providers.val)
+      .filter(([, p]) => p.vehicleType !== "Compatible")
+      .map(([name]) => name);
+    if (names.length === 0) return;
+
+    bulkUpdating.val = true;
+    bulkProgress.val = { done: 0, total: names.length };
+    let failed = 0;
+    for (let i = 0; i < names.length; i++) {
+      try {
+        await put(`/providers/proxies/${encodeURIComponent(names[i])}`, null as any);
+      } catch {
+        failed++;
+      }
+      bulkProgress.val = { done: i + 1, total: names.length };
+    }
+    try {
+      await fetchProviders();
+    } catch {
+      // silent
+    }
+    bulkUpdating.val = false;
+    bulkProgress.val = null;
+    if (failed > 0) {
+      showToast(`Updated ${names.length - failed}/${names.length} providers, ${failed} failed`, "error");
+    } else {
+      showToast(`Updated ${names.length} provider${names.length > 1 ? "s" : ""}`, "success");
     }
   }
 
@@ -89,7 +123,27 @@ export function ProviderList() {
     { class: "panel" },
     div(
       { class: "panel-header" },
-      span("Proxy Providers")
+      span("Proxy Providers"),
+      div(
+        { class: "panel-header-tools" },
+        span(
+          { class: "target-label" },
+          () => {
+            const p = bulkProgress.val;
+            return p ? `${p.done}/${p.total}` : "";
+          }
+        ),
+        button(
+          {
+            class: "btn btn-sm",
+            onclick: updateAllProviders,
+            disabled: () =>
+              bulkUpdating.val ||
+              Object.entries(providers.val).filter(([, p]) => p.vehicleType !== "Compatible").length === 0,
+          },
+          () => (bulkUpdating.val ? "Updating..." : "Update All")
+        )
+      )
     ),
     () => {
       const items = Object.entries(providers.val).filter(([_, p]) => p.vehicleType !== "Compatible");
@@ -113,7 +167,7 @@ export function ProviderList() {
                 {
                   class: "btn btn-sm",
                   onclick: () => updateProvider(name),
-                  disabled: () => updating.val[name],
+                  disabled: () => updating.val[name] || bulkUpdating.val,
                 },
                 () => updating.val[name] ? "Updating..." : "Update"
               )
